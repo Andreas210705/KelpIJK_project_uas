@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+*.zip
+Spesifikasi_*.pdf
+# bobot IndoBERT 237 MB (batas GitHub 100 MB): disimpan di Hugging Face Hub, tetap ikut di ZIP pengumpulan
+models/KelpIJK_best_NER_model/

@@ -1,0 +1,13 @@
+# Library untuk menjalankan streamlit/KelpIJK_NLP_app.py (dipakai Streamlit Community Cloud saat deploy)
+streamlit>=1.50
+pandas>=2.0
+numpy>=1.24
+scikit-learn==1.10.0
+sklearn-crfsuite>=0.5
+joblib>=1.3
+altair>=5.0
+# IndoBERT (model NER terbaik); torch versi CPU agar ukuran instalasi kecil
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.1
+transformers>=5.0
+huggingface_hub>=0.30

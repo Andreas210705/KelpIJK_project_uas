@@ -1,0 +1,23 @@
+Kelompok KelpIJK - Proyek UAS Pemrosesan Bahasa Alami
+Topik: Ujaran Kebencian Berbasis Agama pada Tweet Berbahasa Indonesia (Multilabel Classification + NER)
+
+Anggota Kelompok:
+
+Viriya Anatta Djasawibawa (240712836)
+Kontribusi: [isi kontribusi]
+
+Tan, Gabriel Sava G. (240713031)
+Kontribusi: [isi kontribusi]
+
+Andreas Dwitara Sidabariba (240712850)
+Kontribusi: [isi kontribusi]
+
+
+Link Repository GitHub:
+[isi link repository]
+
+Link Deployment Streamlit:
+[isi link aplikasi streamlit]
+
+Link Video Demo:
+[isi link video demo]
