@@ -11,12 +11,14 @@ Saat dijalankan dengan cara 1 atau 2, file ini memeriksa library yang dibutuhkan
 lalu membuka dirinya sendiri dengan Streamlit di browser.
 
 Aplikasi memuat model terbaik hasil notebook dari folder `models/`:
-    - KelpIJK_best_multilabel_model.joblib  (dari KelpIJK_multilabel_modeling.ipynb)
+    - model multilabel terbaik dari KelpIJK_multilabel_modeling.ipynb, salah satu dari:
+        KelpIJK_best_multilabel_model.joblib  (jika model klasik TF-IDF yang terbaik), atau
+        KelpIJK_best_multilabel_model/        (folder IndoBERT, jika IndoBERT yang terbaik)
     - model NER terbaik dari KelpIJK_NER_modeling.ipynb, salah satu dari:
         KelpIJK_best_NER_model.joblib  (jika CRF yang terbaik), atau
         KelpIJK_best_NER_model/        (folder IndoBERT, jika IndoBERT yang terbaik)
 Jika folder IndoBERT tidak ada (misalnya saat deploy dari GitHub, karena file bobotnya > 100 MB),
-model IndoBERT yang sama diunduh dari Hugging Face Hub (HF_NER_REPO di bagian konfigurasi).
+model IndoBERT yang sama diunduh dari Hugging Face Hub (HF_NER_REPO / HF_ML_REPO di bagian konfigurasi).
 Kode inference (preprocessing, tokenisasi, fitur, threshold, aturan keputusan) dibaca dari file model itu sendiri,
 sehingga prediksi di aplikasi sama persis dengan prediksi di notebook.
 """
@@ -53,13 +55,14 @@ def _version_ok(pkg: str, minimum: str) -> bool:
 
 
 def _bert_model_present() -> bool:
-    # IndoBERT dipakai jika foldernya ada, atau jika model CRF (.joblib) tidak ada (model diunduh dari Hugging Face)
+    # IndoBERT dipakai jika foldernya ada, atau jika file model klasik (.joblib) tidak ada (model diunduh dari Hugging Face)
     from pathlib import Path as _P
     here = _P(__file__).resolve().parent
     dirs = (here, here.parent, _P.cwd())
-    folder = any((d / "models" / "KelpIJK_best_NER_model" / "kelpijk_ner_info.json").exists() for d in dirs)
-    crf = any((d / "models" / "KelpIJK_best_NER_model.joblib").exists() for d in dirs)
-    return folder or not crf
+    ada = lambda rel: any((d / "models" / rel).exists() for d in dirs)
+    ner_bert = ada("KelpIJK_best_NER_model/kelpijk_ner_info.json") or not ada("KelpIJK_best_NER_model.joblib")
+    ml_bert = ada("KelpIJK_best_multilabel_model/kelpijk_ml_info.json") or not ada("KelpIJK_best_multilabel_model.joblib")
+    return ner_bert or ml_bert
 
 
 if _bert_model_present():
@@ -104,12 +107,15 @@ import streamlit as st
 
 # ------------------------------------------------------------------ konfigurasi
 GROUP = "KelpIJK"
-ML_FILE = f"{GROUP}_best_multilabel_model.joblib"
+ML_FILE = f"{GROUP}_best_multilabel_model.joblib"   # model multilabel terbaik jika model klasik
+ML_DIR = f"{GROUP}_best_multilabel_model"            # model multilabel terbaik jika IndoBERT (folder)
+ML_INFO = "kelpijk_ml_info.json"
 NER_FILE = f"{GROUP}_best_NER_model.joblib"      # model NER terbaik jika CRF
 NER_DIR = f"{GROUP}_best_NER_model"              # model NER terbaik jika IndoBERT (folder)
 NER_INFO = "kelpijk_ner_info.json"
 # Salinan folder models/KelpIJK_best_NER_model di Hugging Face Hub, dipakai jika folder lokal tidak ada (deploy).
 HF_NER_REPO = os.environ.get("KELPIJK_HF_NER_REPO", "AndreasDwitara/KelpIJK-NER-IndoBERT")
+HF_ML_REPO = os.environ.get("KELPIJK_HF_ML_REPO", "AndreasDwitara/KelpIJK-Multilabel-IndoBERT")
 NO_HATE = "NO_RELIGIOUS_HATE"
 
 # Definisi dari annotation guideline kelompok (UTS)
@@ -161,12 +167,13 @@ st.markdown("""
 
 
 # ------------------------------------------------------------------ memuat model
-def find_models_dir() -> Path | None:
+def find_models_dir() -> Path:
+    # Folder models/ proyek. Model IndoBERT yang tidak ada di folder ini diunduh dari Hugging Face Hub.
     here = Path(__file__).resolve().parent
     for cand in [here / "models", here.parent / "models", Path.cwd() / "models"]:
-        if (cand / ML_FILE).exists():       # model NER: folder/joblib lokal, atau diunduh dari Hugging Face
+        if cand.is_dir():
             return cand
-    return None
+    return here.parent / "models"
 
 
 @st.cache_resource
@@ -174,21 +181,43 @@ def load_models(models_dir: str):
     import warnings
     with warnings.catch_warnings():          # peringatan beda versi ditangani sendiri di sidebar
         warnings.simplefilter("ignore")
-        ml = joblib.load(Path(models_dir) / ML_FILE)
+        ml = load_ml(Path(models_dir))
         ner = load_ner(Path(models_dir))
     ml_ns, ner_ns = {"np": np, "re": re}, {"re": re}
-    exec(ml["inference_code"], ml_ns)       # preprocess, decide, predict_multilabel (dari notebook)
+    exec(ml["inference_code"], ml_ns)       # preprocess, decide, predict_multilabel(_bert) (dari notebook)
     exec(ner["inference_code"], ner_ns)     # tokenize, repair_bio, tags_to_spans, predict_entities(_bert)
+    predict_ml = ml_ns["predict_multilabel_bert"] if ml["kind"] == "IndoBERT" else ml_ns["predict_multilabel"]
     predict_ner = ner_ns["predict_entities_bert"] if ner["kind"] == "IndoBERT" else ner_ns["predict_entities"]
-    return ml, ner, ml_ns["predict_multilabel"], predict_ner
+    return ml, ner, predict_ml, predict_ner
+
+
+def hf_folder(local: Path, info: str, fallback: Path, repo: str):
+    # Folder IndoBERT lokal; jika tidak ada dan file model klasik juga tidak ada, unduh dari Hugging Face Hub
+    if (local / info).exists() or fallback.exists():
+        return local, f"folder lokal models/{local.name}/"
+    from huggingface_hub import snapshot_download
+    return Path(snapshot_download(repo)), f"Hugging Face Hub ({repo})"   # disimpan di cache, hanya sekali
+
+
+def load_ml(models_dir: Path) -> dict:
+    folder, source = hf_folder(models_dir / ML_DIR, ML_INFO, models_dir / ML_FILE, HF_ML_REPO)
+    if (folder / ML_INFO).exists():         # IndoBERT: bobot + tokenizer + info (threshold, aturan, kode inference)
+        import json
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        from transformers.utils import logging as hf_logging
+        hf_logging.set_verbosity_error(); hf_logging.disable_progress_bar()
+        info = json.loads((folder / ML_INFO).read_text(encoding="utf-8"))
+        info.update(kind="IndoBERT", source=source, tokenizer=AutoTokenizer.from_pretrained(folder),
+                    model=AutoModelForSequenceClassification.from_pretrained(folder, torch_dtype=torch.float32).eval())
+        return info
+    ml = joblib.load(models_dir / ML_FILE)  # model klasik (TF-IDF)
+    ml["kind"], ml["source"] = "klasik", f"models/{ML_FILE}"
+    return ml
 
 
 def load_ner(models_dir: Path) -> dict:
-    folder, source = models_dir / NER_DIR, f"folder lokal models/{NER_DIR}/"
-    if not (folder / NER_INFO).exists() and not (models_dir / NER_FILE).exists():
-        from huggingface_hub import snapshot_download
-        folder = Path(snapshot_download(HF_NER_REPO))     # disimpan di cache Hugging Face, hanya sekali
-        source = f"Hugging Face Hub ({HF_NER_REPO})"
+    folder, source = hf_folder(models_dir / NER_DIR, NER_INFO, models_dir / NER_FILE, HF_NER_REPO)
     if (folder / NER_INFO).exists():        # IndoBERT: bobot + tokenizer + info (tag mapping, metrik, kode inference)
         import json
         import torch
@@ -206,10 +235,6 @@ def load_ner(models_dir: Path) -> dict:
 
 
 models_dir = find_models_dir()
-if models_dir is None:
-    st.error(f"File model `{ML_FILE}` tidak ditemukan di folder `models/`. "
-             "Jalankan kedua notebook modeling terlebih dahulu.")
-    st.stop()
 try:
     with st.spinner("Memuat model (pertama kali bisa memakan waktu, terutama jika model IndoBERT diunduh dari Hugging Face)..."):
         ML, NER, predict_multilabel, predict_entities = load_models(str(models_dir))
@@ -359,13 +384,15 @@ st.sidebar.title("KelpIJK NLP App")
 st.sidebar.caption("Ujaran kebencian berbasis agama pada tweet berbahasa Indonesia")
 menu = st.sidebar.radio("Menu", ["Prediksi Multilabel", "Prediksi NER", "Integrated Analysis", "Tentang Model"])
 st.sidebar.markdown("---")
-st.sidebar.markdown(f"**Model multilabel:** {ML['config']['representasi']} TF-IDF + {ML['config']['model']} "
-                    f"({ML['config']['strategi']})  \n**Model NER:** "
+st.sidebar.markdown("**Model multilabel:** "
+                    + (f"IndoBERT fine-tuning (lr {ML['config']['learning_rate']:g})" if ML["kind"] == "IndoBERT"
+                       else f"{ML['config']['representasi']} TF-IDF + {ML['config']['model']} ({ML['config']['strategi']})")
+                    + f"  \n<small>dimuat dari {ML['source']}</small>  \n**Model NER:** "
                     + (f"IndoBERT token classification (lr {NER['config']['learning_rate']:g})" if NER["kind"] == "IndoBERT"
                        else f"{NER['config']['model']}, fitur {NER['config']['fitur']}")
-                    + f"  \n<small>Model NER dimuat dari {NER['source']}</small>", unsafe_allow_html=True)
+                    + f"  \n<small>dimuat dari {NER['source']}</small>", unsafe_allow_html=True)
 import sklearn
-if ML["versions"].get("scikit-learn") != sklearn.__version__:
+if ML["kind"] != "IndoBERT" and ML["versions"].get("scikit-learn") != sklearn.__version__:
     st.sidebar.caption(f"ℹ️ Model dilatih dengan scikit-learn {ML['versions'].get('scikit-learn')}, aplikasi memakai "
                        f"{sklearn.__version__}. Prediksi tetap berjalan; untuk hasil yang identik dengan notebook, "
                        "jalankan ulang notebook dengan Python yang sama.")
@@ -430,6 +457,12 @@ else:
         st.dataframe(pd.DataFrame({"validation": ML["val_metrics"], "test": ML["test_metrics"]}).round(3),
                      width="stretch")
         st.dataframe(pd.DataFrame({"threshold": ML["thresholds"]}).round(3), width="stretch")
+        if ML["kind"] == "IndoBERT":
+            with st.expander("Tuning learning rate & riwayat training IndoBERT"):
+                st.dataframe(pd.DataFrame(ML["lr_grid"]).round(3), hide_index=True, width="stretch")
+                hist = pd.DataFrame(ML["training_history"])
+                if "eval_macro_AP" in hist:
+                    st.line_chart(hist.dropna(subset=["eval_macro_AP"]).drop_duplicates("epoch").set_index("epoch")[["eval_macro_AP"]])
     with c2:
         st.subheader("NER")
         st.json(NER["config"])
