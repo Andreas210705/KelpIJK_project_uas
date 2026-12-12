@@ -14,10 +14,13 @@ Kontribusi: [isi kontribusi]
 
 
 Link Repository GitHub:
-[isi link repository]
+https://github.com/Andreas210705/KelpIJK_project_uas
 
 Link Deployment Streamlit:
-[isi link aplikasi streamlit]
+https://kelpijk-nlp-app.streamlit.app/
+
+Link Model NER terbaik (IndoBERT) di Hugging Face Hub:
+https://huggingface.co/AndreasDwitara/KelpIJK-NER-IndoBERT
 
 Link Video Demo:
 [isi link video demo]
