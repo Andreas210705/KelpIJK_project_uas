@@ -62,7 +62,7 @@ Semua pemilihan model dilakukan dengan data validasi. Data uji hanya dipakai sat
 Pembanding: IndoBERT multilabel (*macro-F1* validasi 0,485), *baseline* kamus NER (0,670), CRF fitur A (0,710), dan CRF fitur B (0,717). Pembahasan lengkap ada di Bab IV laporan.
 
 ## Cara menjalankan
-o
+
 ### 1. Siapkan lingkungan Python
 
 Gunakan Python 3.11 atau lebih baru. Dari folder `project_uas`:

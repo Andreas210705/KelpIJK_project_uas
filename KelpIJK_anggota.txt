@@ -23,4 +23,4 @@ Link Model NER terbaik (IndoBERT) di Hugging Face Hub:
 https://huggingface.co/AndreasDwitara/KelpIJK-NER-IndoBERT
 
 Link Video Demo:
-[isi link video demo]
+https://drive.google.com/file/d/1ePDF6phP-ghLrrUa9_W_AHivySFPQ91p/view
