@@ -3,6 +3,13 @@ __pycache__/
 .ipynb_checkpoints/
 *.zip
 Spesifikasi_*.pdf
+# draf Word laporan (yang dikumpulkan versi PDF)
+report/*.docx
+report/*.ris
+~$*
 # bobot IndoBERT (> 100 MB, batas GitHub): disimpan di Hugging Face Hub, tetap ikut di ZIP pengumpulan
 models/KelpIJK_best_NER_model/
 models/KelpIJK_best_multilabel_model/
+# file contoh dan skrip video hanya untuk keperluan lokal, tidak ikut repository
+*(contoh).*
+Skrip_Video_*

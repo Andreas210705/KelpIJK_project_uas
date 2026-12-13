@@ -4,13 +4,13 @@ Topik: Ujaran Kebencian Berbasis Agama pada Tweet Berbahasa Indonesia (Multilabe
 Anggota Kelompok:
 
 Viriya Anatta Djasawibawa (240712836)
-Kontribusi: [isi kontribusi]
+Kontribusi: Notebook multilabel, meliputi validasi data, pembagian data dan pemeriksaan kebocoran, analisis data eksploratif, eksperimen 54 konfigurasi, threshold, evaluasi, dan analisis kesalahan, serta penulisan bagian multilabel pada laporan.
 
 Tan, Gabriel Sava G. (240713031)
-Kontribusi: [isi kontribusi]
+Kontribusi: Notebook NER, meliputi tokenisasi, konversi BIO, analisis entitas, baseline kamus dan CRF, evaluasi, dan analisis kesalahan, serta analisis hubungan kedua model dan video demo.
 
 Andreas Dwitara Sidabariba (240712850)
-Kontribusi: [isi kontribusi]
+Kontribusi: Fine-tuning IndoBERT multilabel dan NER dengan GPU, aplikasi Streamlit, deployment melalui GitHub, Hugging Face, dan Streamlit Cloud, ekspor kode, serta penyusunan laporan.
 
 
 Link Repository GitHub:
